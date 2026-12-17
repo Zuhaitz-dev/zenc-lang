@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 # Zen-C Benchmarking Script
 # Runs N iterations of each benchmark, reports median + MAD.

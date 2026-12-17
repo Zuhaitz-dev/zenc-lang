@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 set -m # Enable job control for 'jobs' command to work properly in scripts
 
 # Zen-C Test Suite Runner
@@ -222,7 +222,7 @@ run_test() {
     local cmd_str="$ZC run \"$test_file\" -o \"$tmp_out\" -w --emit-c ${zc_args[*]}"
 
     run_single() {
-        $ZC run "$test_file" -o "$tmp_out" -w --emit-c "${zc_args[@]}" 2>&1 | sed 's/\x0//g'
+        $ZC run "$test_file" -o "$tmp_out" -w --emit-c "${zc_args[@]}" 2>&1 | tr -d '\000'
     }
 
     local output
