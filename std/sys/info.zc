@@ -2,13 +2,16 @@ import "../core.zc"
 import "../string.zc"
 import "../mem.zc"
 
+include <sys/utsname.h>
+
+// The field sizes differ by OS (65 on Linux, 256 on macOS); the C header gives the layout.
+@crepr("struct utsname")
 struct utsname {
     sysname: char[65];
     nodename: char[65];
     release: char[65];
     version: char[65];
     machine: char[65];
-    domainname: char[65];
 }
 
 extern fn uname(name: utsname*) -> int;
