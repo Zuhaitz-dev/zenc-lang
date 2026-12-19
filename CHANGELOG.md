@@ -64,6 +64,9 @@
   - a `break` or `continue` nested in more than 64 loops runs the right defers (PR #517);
   - a stray `break` after a `for i, x in a..b` loop is reported by `zc` instead of the C compiler (PR #517).
 - `@thread_local` on a global variable gives each thread its own copy; it was ignored without a message (#559).
+- Several variables in one `let`:
+  - globals with an initial value (`let a = 1, b = 2;` at file scope) are written to the generated C (#561);
+  - `static let a = 0, b = 0;` makes every variable static, not only the first (#562).
 - `defer` with `it` works in any expression (`it[1]`, `(int)it`, ternaries) (PR #503).
 - Nested tuples (`((int, int), (int, int))`) generate valid C.
 - Strings and interpolation:

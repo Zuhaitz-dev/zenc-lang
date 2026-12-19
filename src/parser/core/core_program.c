@@ -265,14 +265,7 @@ static ASTNode *parse_top_level_nodes(ParserContext *ctx, Lexer *l)
                 {
                     s = parse_var_decl(ctx, l, attrs.is_export);
                     check_global_initializers(s);
-                    if (s)
-                    {
-                        s->var_decl.is_static = 1;
-                        if (attrs.is_thread_local)
-                        {
-                            s->var_decl.is_thread_local = 1;
-                        }
-                    }
+                    mark_var_storage(s, 1, attrs.is_thread_local);
                 }
                 else
                 {
@@ -284,10 +277,7 @@ static ASTNode *parse_top_level_nodes(ParserContext *ctx, Lexer *l)
             {
                 s = parse_var_decl(ctx, l, attrs.is_export);
                 check_global_initializers(s);
-                if (s && attrs.is_thread_local)
-                {
-                    s->var_decl.is_thread_local = 1;
-                }
+                mark_var_storage(s, 0, attrs.is_thread_local);
             }
             else if (t.len == 6 && strncmp(t.start, "extern", 6) == 0)
             {

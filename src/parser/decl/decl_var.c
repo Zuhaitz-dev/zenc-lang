@@ -45,6 +45,18 @@ void replace_it_with_var(ASTNode *node, char *var_name)
     }
 }
 
+void mark_var_storage(ASTNode *decls, int is_static, int is_thread_local)
+{
+    for (ASTNode *d = decls; d; d = d->next)
+    {
+        if (d->kind == NODE_VAR_DECL)
+        {
+            d->var_decl.is_static = is_static;
+            d->var_decl.is_thread_local = is_thread_local;
+        }
+    }
+}
+
 ASTNode *parse_var_decl(ParserContext *ctx, Lexer *l, int is_export)
 {
     Token tk = lexer_next(l); // eat 'let'
@@ -472,6 +484,13 @@ ASTNode *parse_var_decl(ParserContext *ctx, Lexer *l, int is_export)
             if (lexer_peek(l).kind == TOK_SEMICOLON)
             {
                 lexer_next(l);
+            }
+            if (!ctx->current_scope || !ctx->current_scope->parent)
+            {
+                for (ASTNode *d = first; d; d = d->next)
+                {
+                    add_to_global_list(ctx, d);
+                }
             }
             return first;
         }

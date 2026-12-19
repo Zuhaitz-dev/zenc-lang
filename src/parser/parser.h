@@ -871,6 +871,9 @@ ASTNode *parse_import(ParserContext *ctx, Lexer *l, int is_re_export);
 ASTNode *parse_def(ParserContext *ctx, Lexer *l, int is_export);
 ASTNode *parse_test(ParserContext *ctx, Lexer *l);
 ASTNode *parse_var_decl(ParserContext *ctx, Lexer *l, int is_export);
+
+/// Sets the storage of every variable of one `let` (`let a = 1, b = 2;` gives a list).
+void mark_var_storage(ASTNode *decls, int is_static, int is_thread_local);
 ASTNode *parse_type_alias(ParserContext *ctx, Lexer *l, int is_opaque, int is_export);
 char *parse_and_convert_args(ParserContext *ctx, Lexer *l, char ***defaults,
                              ASTNode ***default_values, int *count, Type ***arg_types,

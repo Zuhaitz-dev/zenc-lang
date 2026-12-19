@@ -1,5 +1,27 @@
 // language/features/variables: multi-let declarations with comma syntax
 
+let g_a: int = 1, g_b = 2, g_c: string = "three";
+static let g_d = 4, g_e = 5;
+
+fn count_calls() -> int {
+    static let a = 0, b = 0, c = 0;
+    a += 1;
+    b += 1;
+    c += 1;
+    return a * 100 + b * 10 + c;
+}
+
+test "multi_let_global" {
+    expect_eq(g_a + g_b, 3, "each global of one let exists (#561)");
+    expect_eq(g_c == "three", true, "globals of one let can have different types (#561)");
+    expect_eq(g_d + g_e, 9, "each global of one static let exists (#561)");
+}
+
+test "multi_let_static" {
+    count_calls();
+    expect_eq(count_calls(), 222, "each variable of one static let keeps its value (#562)");
+}
+
 test "multi_let_basic" {
     let a = 10, b = 20;
     expect_eq(a, 10, "multi-let first var should be 10");
