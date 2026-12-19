@@ -118,11 +118,12 @@ if [ ! -f "$ZC" ]; then
 fi
 
 if [ ${#TEST_FILES[@]} -gt 0 ]; then
-    mapfile -t TEST_LIST < <(printf "%s\n" "${TEST_FILES[@]}" | grep "$TEST_DIR"/)
+    # Not mapfile: macOS has Bash 3.2.
+    IFS=$'\n' read -r -d '' -a TEST_LIST < <(printf "%s\n" "${TEST_FILES[@]}" | grep "$TEST_DIR"/)
 else
-    mapfile -t TEST_LIST < <(find "$TEST_DIR" -name "*.zc" -not -name "_*.zc" -not -path "*/backends/*" -not -path "*/diagnostics_output/*" | sort)
+    IFS=$'\n' read -r -d '' -a TEST_LIST < <(find "$TEST_DIR" -name "*.zc" -not -name "_*.zc" -not -path "*/backends/*" -not -path "*/diagnostics_output/*" | sort)
     if [ $USE_CPP -eq 1 ] && [ -d "$TEST_DIR/backends/cpp" ]; then
-        mapfile -t CPP_TESTS < <(find "$TEST_DIR/backends/cpp" -name "test_*.zc" | sort)
+        IFS=$'\n' read -r -d '' -a CPP_TESTS < <(find "$TEST_DIR/backends/cpp" -name "test_*.zc" | sort)
         TEST_LIST=("${TEST_LIST[@]}" "${CPP_TESTS[@]}")
     fi
 
@@ -130,7 +131,7 @@ fi
 
 # Filter by ZC_TEST_FILTER env var if set (path/name substring match, case-insensitive)
 if [ -n "$ZC_TEST_FILTER" ]; then
-    mapfile -t FILTERED < <(printf "%s\n" "${TEST_LIST[@]}" | grep -i "$ZC_TEST_FILTER")
+    IFS=$'\n' read -r -d '' -a FILTERED < <(printf "%s\n" "${TEST_LIST[@]}" | grep -i "$ZC_TEST_FILTER")
     TEST_LIST=("${FILTERED[@]}")
     if [ ${#TEST_LIST[@]} -eq 0 ]; then
         echo "** No tests match filter '$ZC_TEST_FILTER' **"

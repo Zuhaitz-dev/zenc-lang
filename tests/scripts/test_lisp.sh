@@ -31,7 +31,8 @@ PASS=0; FAIL=0; SKIP=0
 PASSED_LIST=(); FAILED_LIST=(); SKIPPED_LIST=()
 
 # Find test files
-mapfile -t ALL_TESTS < <(find "$TEST_DIR" -name "test_*.zc" -not -path "*/backends/*" -not -path "*/misra/*" | sort)
+# Not mapfile: macOS has Bash 3.2.
+IFS=$'\n' read -r -d '' -a ALL_TESTS < <(find "$TEST_DIR" -name "test_*.zc" -not -path "*/backends/*" -not -path "*/misra/*" | sort)
 TOTAL=${#ALL_TESTS[@]}
 echo "Found $TOTAL test files"
 

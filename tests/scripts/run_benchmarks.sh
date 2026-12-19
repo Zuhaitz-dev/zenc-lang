@@ -49,7 +49,8 @@ mad_of() {
         d=$(( v > med ? v - med : med - v ))
         devs+=("$d")
     done
-    mapfile -t devs_sorted < <(printf '%s\n' "${devs[@]}" | sort -n)
+    # Not mapfile: macOS has Bash 3.2.
+    IFS=$'\n' read -r -d '' -a devs_sorted < <(printf '%s\n' "${devs[@]}" | sort -n)
     local len=${#devs_sorted[@]}
     local mid=$((len / 2))
     if ((len % 2 == 0)); then
@@ -80,7 +81,7 @@ for _ in $(seq 1 "$ITERATIONS"); do
         xargs -0 -L 1 "$0" transpile -o .bench_comp_temp.c -w' "$ZC")")
 done
 rm -f .bench_comp_temp.c
-mapfile -t comp_sorted < <(printf '%s\n' "${comp_times[@]}" | sort -n)
+IFS=$'\n' read -r -d '' -a comp_sorted < <(printf '%s\n' "${comp_times[@]}" | sort -n)
 COMP_MED=$(median_of "${comp_sorted[@]}")
 COMP_MAD=$(mad_of "${comp_sorted[@]}")
 COMP_AVG=$((COMP_MED / FILE_COUNT))
@@ -123,7 +124,7 @@ for bench in tests/bench/*.zc; do
         continue
     fi
 
-    mapfile -t sorted < <(printf '%s\n' "${results[@]}" | sort -n)
+    IFS=$'\n' read -r -d '' -a sorted < <(printf '%s\n' "${results[@]}" | sort -n)
     MED=$(median_of "${sorted[@]}")
     MAD=$(mad_of "${sorted[@]}")
     echo "  median=$MED ms, MAD=$MAD ms"
