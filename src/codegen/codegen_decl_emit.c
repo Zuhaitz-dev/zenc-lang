@@ -42,6 +42,10 @@ static void emit_globals_internal(ParserContext *ctx, ASTNode *node, VisitedModu
             {
                 EMIT(ctx, "__attribute__((unused)) const ");
             }
+            else if (node->var_decl.is_thread_local)
+            {
+                EMIT(ctx, "_Thread_local ");
+            }
             if (node->var_decl.type_str)
             {
                 emit_var_decl_type(ctx, node->var_decl.type_str, node->var_decl.name);

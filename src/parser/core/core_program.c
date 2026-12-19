@@ -284,6 +284,10 @@ static ASTNode *parse_top_level_nodes(ParserContext *ctx, Lexer *l)
             {
                 s = parse_var_decl(ctx, l, attrs.is_export);
                 check_global_initializers(s);
+                if (s && attrs.is_thread_local)
+                {
+                    s->var_decl.is_thread_local = 1;
+                }
             }
             else if (t.len == 6 && strncmp(t.start, "extern", 6) == 0)
             {

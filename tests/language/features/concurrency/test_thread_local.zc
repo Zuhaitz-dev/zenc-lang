@@ -1,0 +1,29 @@
+// `@thread_local` on a global: each thread has its own copy (#559).
+import "std/thread.zc"
+
+@thread_local static let g_static: int = 5;
+@thread_local let g_plain = 5;
+let g_shared = 5;
+let g_seen_static = 0;
+let g_seen_plain = 0;
+
+test "thread-local globals are not shared" {
+    g_static = 10;
+    g_plain = 10;
+    let spawned = Thread::spawn(fn(){
+        g_seen_static = g_static;
+        g_seen_plain = g_plain;
+        g_static = 20;
+        g_plain = 20;
+        g_shared = 20;
+    });
+    assert(spawned.is_ok(), "the thread starts");
+    let joined = spawned.unwrap().join();
+    assert(joined.is_ok(), "the thread ends");
+
+    assert(g_seen_static == 5, "the thread starts with the initial value (static let)");
+    assert(g_seen_plain == 5, "the thread starts with the initial value (let)");
+    assert(g_static == 10, "the thread does not change the copy of main (static let)");
+    assert(g_plain == 10, "the thread does not change the copy of main (let)");
+    assert(g_shared == 20, "a normal global is shared");
+}
