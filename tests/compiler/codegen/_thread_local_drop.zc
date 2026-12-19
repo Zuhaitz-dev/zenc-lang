@@ -1,0 +1,21 @@
+// Run by run_codegen_tests.sh with --cpp: in C, a moved global with Drop does not compile yet.
+// Each thread has its own drop flag: a move in one thread does not stop the drop in another one.
+import "std/thread.zc"
+
+let g_drops = 0;
+
+struct Res { id: int; }
+impl Drop for Res {
+    fn drop(self) { g_drops += 1; }
+}
+
+@thread_local let g_res: Res = Res { id: 1 };
+
+fn take(r: Res) -> int { return r.id; }
+
+fn main() {
+    let t = Thread::spawn(fn(){ take(g_res); }).unwrap();
+    t.join();
+    g_res = Res { id: 2 };
+    println "drops: {g_drops}";
+}

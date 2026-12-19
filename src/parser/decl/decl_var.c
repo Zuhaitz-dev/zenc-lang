@@ -54,6 +54,11 @@ void mark_var_storage(ASTNode *decls, int is_static, int is_thread_local)
             d->var_decl.is_static = is_static;
             d->var_decl.is_thread_local = is_thread_local;
         }
+        else if (d->kind == NODE_DESTRUCT_VAR && (is_static || is_thread_local))
+        {
+            zerror_at(d->token, "Destructuring cannot be used with '%s'",
+                      is_thread_local ? "@thread_local" : "static");
+        }
     }
 }
 

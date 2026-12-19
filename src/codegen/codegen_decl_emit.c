@@ -114,8 +114,9 @@ static void emit_globals_internal(ParserContext *ctx, ASTNode *node, VisitedModu
                     ASTNode *def = find_struct_def(ctx, ct);
                     if (def && def->type_info && def->type_info->traits.has_drop)
                     {
-                        EMIT(ctx, "int __z_drop_flag_%s = %d;\n", node->var_decl.name,
-                             node->var_decl.init_expr ? 1 : 0);
+                        EMIT(ctx, "%sint __z_drop_flag_%s = %d;\n",
+                             node->var_decl.is_thread_local ? "_Thread_local " : "",
+                             node->var_decl.name, node->var_decl.init_expr ? 1 : 0);
                     }
                     zfree(tname);
                 }

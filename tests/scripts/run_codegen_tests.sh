@@ -105,6 +105,26 @@ fi
 # Cleanup
 rm -f "${TEST_NAME%.zc}.c" "${TEST_NAME%.zc}" a.out
 
+#
+# Test 4: Drop Flag of a Thread-Local Global (C++ only)
+#
+
+TEST_NAME="_thread_local_drop.zc"
+echo -n "Testing $TEST_DIR/$TEST_NAME (Thread-Local Drop Flag)... "
+
+OUTPUT=$("$ZC" run "$TEST_DIR/$TEST_NAME" --cpp -w -o test_thread_local_drop.out 2>&1)
+if echo "$OUTPUT" | grep -q "drops: 2"; then
+    echo "PASS"
+    ((PASSED++))
+else
+    echo "FAIL (expected 'drops: 2')"
+    echo "$OUTPUT" | tail -5
+    ((FAILED++))
+fi
+
+# Cleanup
+rm -f test_thread_local_drop.out*
+
 echo "----------------------------------------"
 echo "Summary:"
 echo "-> Passed: $PASSED"
