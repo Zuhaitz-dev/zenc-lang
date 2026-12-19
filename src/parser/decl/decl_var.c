@@ -45,6 +45,23 @@ void replace_it_with_var(ASTNode *node, char *var_name)
     }
 }
 
+void mark_var_storage(ASTNode *decls, int is_static, int is_thread_local)
+{
+    for (ASTNode *d = decls; d; d = d->next)
+    {
+        if (d->kind == NODE_VAR_DECL)
+        {
+            d->var_decl.is_static = is_static;
+            d->var_decl.is_thread_local = is_thread_local;
+        }
+        else if (d->kind == NODE_DESTRUCT_VAR && (is_static || is_thread_local))
+        {
+            zerror_at(d->token, "Destructuring cannot be used with '%s'",
+                      is_thread_local ? "@thread_local" : "static");
+        }
+    }
+}
+
 ASTNode *parse_var_decl(ParserContext *ctx, Lexer *l, int is_export)
 {
     Token tk = lexer_next(l); // eat 'let'

@@ -1,0 +1,26 @@
+   Compiling tests/compiler/diagnostics_output/err_static_destructuring.zc...
+error: Destructuring cannot be used with 'static'
+  --> tests/compiler/diagnostics_output/err_static_destructuring.zc:5:8
+   |
+5  | static let (a, b) = pair();
+   |        ^ here
+   |
+error: Destructuring cannot be used with '@thread_local'
+  --> tests/compiler/diagnostics_output/err_static_destructuring.zc:6:15
+   |
+6  | @thread_local let (c, d) = pair();
+   |               ^ here
+   |
+error: Destructuring cannot be used with '@thread_local'
+  --> tests/compiler/diagnostics_output/err_static_destructuring.zc:9:26
+   |
+9  |     @thread_local static let (e, f) = pair();
+   |                          ^ here
+   |
+warning: Unused variable 'f'
+  --> tests/compiler/diagnostics_output/err_static_destructuring.zc
+   = note: Consider removing it or prefixing with '_'
+warning: Unused variable 'e'
+  --> tests/compiler/diagnostics_output/err_static_destructuring.zc
+   = note: Consider removing it or prefixing with '_'
+[exit 1]

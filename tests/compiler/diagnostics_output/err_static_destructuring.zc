@@ -1,0 +1,10 @@
+// ARGS: transpile
+// `static` and `@thread_local` on a destructuring `let` crashed the compiler.
+fn pair() -> (int, int) { return (1, 2); }
+
+static let (a, b) = pair();
+@thread_local let (c, d) = pair();
+
+fn main() {
+    @thread_local static let (e, f) = pair();
+}

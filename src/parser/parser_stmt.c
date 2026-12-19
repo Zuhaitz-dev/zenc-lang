@@ -238,8 +238,7 @@ ASTNode *parse_statement(ParserContext *ctx, Lexer *l)
                 if (next.kind == TOK_IDENT && next.len == 3 && strncmp(next.start, "let", 3) == 0)
                 {
                     ASTNode *v = parse_var_decl(ctx, l, 0);
-                    v->var_decl.is_static = 1;
-                    v->var_decl.is_thread_local = 1;
+                    mark_var_storage(v, 1, 1);
                     return v;
                 }
                 zpanic_at(next, "Expected 'let' after 'static'");
