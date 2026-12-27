@@ -199,6 +199,111 @@ ZEN_CONST bool is_int_type(TypeKind k)
     return false;
 }
 
+// Declares the variables bound by a case pattern.
+static void emit_match_bindings(ParserContext *ctx, ASTNode *c, int id, int is_option,
+                                int is_result, int has_ref_binding)
+{
+    for (int i = 0; i < c->match_case.binding_count; i++)
+    {
+        char *bname = c->match_case.binding_names[i];
+        if (!bname)
+        {
+            continue;
+        }
+        int is_r = c->match_case.binding_refs ? c->match_case.binding_refs[i] : 0;
+
+        if (is_option)
+        {
+            if (is_r)
+            {
+                EMIT(ctx, "ZC_AUTO_INIT(%s, &_m_%d->val); ", bname, id);
+            }
+            else if (has_ref_binding)
+            {
+                EMIT(ctx, "ZC_AUTO_INIT(%s, _m_%d->val); ", bname, id);
+            }
+            else
+            {
+                EMIT(ctx, "ZC_AUTO_INIT(%s, _m_%d.val); ", bname, id);
+            }
+        }
+        else if (is_result)
+        {
+            char *field = "val";
+            if (strcmp(c->match_case.pattern, "Err") == 0)
+            {
+                field = "err";
+            }
+
+            if (is_r)
+            {
+                EMIT(ctx, "ZC_AUTO_INIT(%s, &_m_%d->%s); ", bname, id, field);
+            }
+            else if (has_ref_binding)
+            {
+                EMIT(ctx, "ZC_AUTO_INIT(%s, _m_%d->%s); ", bname, id, field);
+            }
+            else
+            {
+                EMIT(ctx, "ZC_AUTO_INIT(%s, _m_%d.%s); ", bname, id, field);
+            }
+        }
+        else
+        {
+            char *v = (char *)strstr(c->match_case.pattern, "::");
+            if (v)
+            {
+                v += 2;
+            }
+            else
+            {
+                v = strrchr(c->match_case.pattern, '_');
+                if (v)
+                {
+                    v++;
+                }
+                else
+                {
+                    v = (char *)c->match_case.pattern;
+                }
+            }
+
+            if (c->match_case.binding_count > 1)
+            {
+                // Tuple destructuring: data.Variant.vI
+                if (is_r)
+                {
+                    EMIT(ctx, "ZC_AUTO_INIT(%s, &_m_%d->data.%s.v%d); ", bname, id, v, i);
+                }
+                else if (has_ref_binding)
+                {
+                    EMIT(ctx, "ZC_AUTO_INIT(%s, _m_%d->data.%s.v%d); ", bname, id, v, i);
+                }
+                else
+                {
+                    EMIT(ctx, "ZC_AUTO_INIT(%s, _m_%d.data.%s.v%d); ", bname, id, v, i);
+                }
+            }
+            else
+            {
+                // Single destructuring: data.Variant
+                if (is_r)
+                {
+                    EMIT(ctx, "ZC_AUTO_INIT(%s, &_m_%d->data.%s); ", bname, id, v);
+                }
+                else if (has_ref_binding)
+                {
+                    EMIT(ctx, "ZC_AUTO_INIT(%s, _m_%d->data.%s); ", bname, id, v);
+                }
+                else
+                {
+                    EMIT(ctx, "ZC_AUTO_INIT(%s, _m_%d.data.%s); ", bname, id, v);
+                }
+            }
+        }
+    }
+}
+
 void codegen_match_internal(ParserContext *ctx, ASTNode *node, int use_result)
 {
     int id = ctx->cg.tmp_counter++;
@@ -293,7 +398,7 @@ void codegen_match_internal(ParserContext *ctx, ASTNode *node, int use_result)
     int has_wildcard = 0;
     while (chk)
     {
-        if (strcmp(chk->match_case.pattern, "_") == 0)
+        if (!chk->match_case.guard && strcmp(chk->match_case.pattern, "_") == 0)
         {
             has_wildcard = 1;
         }
@@ -323,8 +428,9 @@ void codegen_match_internal(ParserContext *ctx, ASTNode *node, int use_result)
                     char mangled_v[512];
                     snprintf(mangled_v, sizeof(mangled_v), "%s__%s", v->enum_name, v->variant_name);
 
-                    if (strcmp(c2->match_case.pattern, v->variant_name) == 0 ||
-                        strcmp(c2->match_case.pattern, mangled_v) == 0)
+                    if (!c2->match_case.guard &&
+                        (strcmp(c2->match_case.pattern, v->variant_name) == 0 ||
+                         strcmp(c2->match_case.pattern, mangled_v) == 0))
                     {
                         covered = 1;
                         break;
@@ -346,7 +452,8 @@ void codegen_match_internal(ParserContext *ctx, ASTNode *node, int use_result)
     while (c)
     {
         int is_wildcard = (strcmp(c->match_case.pattern, "_") == 0);
-        int is_final_wildcard = (is_wildcard && c->next == NULL);
+        ASTNode *guard = c->match_case.guard;
+        int is_final_wildcard = (is_wildcard && !guard && c->next == NULL);
 
         if (!first)
         {
@@ -357,7 +464,7 @@ void codegen_match_internal(ParserContext *ctx, ASTNode *node, int use_result)
 
         if (!is_final_wildcard || first)
         {
-            EMIT(ctx, "if (");
+            EMIT(ctx, guard ? "if ((" : "if (");
             if (is_wildcard)
             {
                 EMIT(ctx, "1");
@@ -412,113 +519,20 @@ void codegen_match_internal(ParserContext *ctx, ASTNode *node, int use_result)
             }
         }
 
+        if (guard)
+        {
+            // The guard can use the bindings, so it needs its own copy of them
+            EMIT(ctx, ") && ({ ");
+            emit_match_bindings(ctx, c, id, is_option, is_result, has_ref_binding);
+            codegen_expression(ctx, guard);
+            EMIT(ctx, "; })");
+        }
         if (!is_final_wildcard || first)
         {
             EMIT(ctx, ") ");
         }
         EMIT(ctx, "{ ");
-        if (c->match_case.binding_count > 0)
-        {
-            for (int i = 0; i < c->match_case.binding_count; i++)
-            {
-                char *bname = c->match_case.binding_names[i];
-                if (!bname)
-                {
-                    continue;
-                }
-                int is_r = c->match_case.binding_refs ? c->match_case.binding_refs[i] : 0;
-
-                if (is_option)
-                {
-                    if (is_r)
-                    {
-                        EMIT(ctx, "ZC_AUTO_INIT(%s, &_m_%d->val); ", bname, id);
-                    }
-                    else if (has_ref_binding)
-                    {
-                        EMIT(ctx, "ZC_AUTO_INIT(%s, _m_%d->val); ", bname, id);
-                    }
-                    else
-                    {
-                        EMIT(ctx, "ZC_AUTO_INIT(%s, _m_%d.val); ", bname, id);
-                    }
-                }
-                else if (is_result)
-                {
-                    char *field = "val";
-                    if (strcmp(c->match_case.pattern, "Err") == 0)
-                    {
-                        field = "err";
-                    }
-
-                    if (is_r)
-                    {
-                        EMIT(ctx, "ZC_AUTO_INIT(%s, &_m_%d->%s); ", bname, id, field);
-                    }
-                    else if (has_ref_binding)
-                    {
-                        EMIT(ctx, "ZC_AUTO_INIT(%s, _m_%d->%s); ", bname, id, field);
-                    }
-                    else
-                    {
-                        EMIT(ctx, "ZC_AUTO_INIT(%s, _m_%d.%s); ", bname, id, field);
-                    }
-                }
-                else
-                {
-                    char *v = (char *)strstr(c->match_case.pattern, "::");
-                    if (v)
-                    {
-                        v += 2;
-                    }
-                    else
-                    {
-                        v = strrchr(c->match_case.pattern, '_');
-                        if (v)
-                        {
-                            v++;
-                        }
-                        else
-                        {
-                            v = (char *)c->match_case.pattern;
-                        }
-                    }
-
-                    if (c->match_case.binding_count > 1)
-                    {
-                        // Tuple destructuring: data.Variant.vI
-                        if (is_r)
-                        {
-                            EMIT(ctx, "ZC_AUTO_INIT(%s, &_m_%d->data.%s.v%d); ", bname, id, v, i);
-                        }
-                        else if (has_ref_binding)
-                        {
-                            EMIT(ctx, "ZC_AUTO_INIT(%s, _m_%d->data.%s.v%d); ", bname, id, v, i);
-                        }
-                        else
-                        {
-                            EMIT(ctx, "ZC_AUTO_INIT(%s, _m_%d.data.%s.v%d); ", bname, id, v, i);
-                        }
-                    }
-                    else
-                    {
-                        // Single destructuring: data.Variant
-                        if (is_r)
-                        {
-                            EMIT(ctx, "ZC_AUTO_INIT(%s, &_m_%d->data.%s); ", bname, id, v);
-                        }
-                        else if (has_ref_binding)
-                        {
-                            EMIT(ctx, "ZC_AUTO_INIT(%s, _m_%d->data.%s); ", bname, id, v);
-                        }
-                        else
-                        {
-                            EMIT(ctx, "ZC_AUTO_INIT(%s, _m_%d.data.%s); ", bname, id, v);
-                        }
-                    }
-                }
-            }
-        }
+        emit_match_bindings(ctx, c, id, is_option, is_result, has_ref_binding);
 
         // Check if body is a string literal (should auto-print).
         ASTNode *body = c->match_case.body;

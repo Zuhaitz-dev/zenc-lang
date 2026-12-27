@@ -1,0 +1,57 @@
+// language/features: match: test_match_guard
+import "std/option.zc"
+
+enum Route {
+    Square(int),
+    Pair(int, int),
+    Other,
+}
+
+fn describe(r: Route) -> string {
+    match r {
+        Route::Square(n) if n > 1000 => { return "big"; },
+        Route::Square(n) => { return "small"; },
+        Route::Pair(a, b) if a == b => { return "equal"; },
+        Route::Pair(a, b) => { return "different"; },
+        Route::Other => { return "other"; },
+    }
+    return "";
+}
+
+fn bucket(n: int, limit: int) -> int {
+    match n {
+        1 || 2 if limit > 10 => { return 1; },
+        1 || 2 => { return 2; },
+        _ => {}
+    }
+    return match n {
+        _ if n > limit => 3,
+        _ => 4
+    };
+}
+
+test "guard on a destructured variant" {
+    assert(strcmp(describe(Route::Square(2000)), "big") == 0, "guard true");
+    assert(strcmp(describe(Route::Square(7)), "small") == 0, "guard false falls through");
+    assert(strcmp(describe(Route::Pair(3, 3)), "equal") == 0, "guard on two bindings");
+    assert(strcmp(describe(Route::Pair(3, 4)), "different") == 0, "guard on two bindings, false");
+    assert(strcmp(describe(Route::Other), "other") == 0, "unguarded arm");
+}
+
+test "guard in a match expression" {
+    assert(bucket(1, 20) == 1, "guarded or-pattern");
+    assert(bucket(2, 5) == 2, "or-pattern whose guard is false");
+    assert(bucket(9, 5) == 3, "guarded wildcard");
+    assert(bucket(4, 5) == 4, "final wildcard");
+}
+
+test "guard with Option and Result" {
+    let o: Option<int> = Option<int>::Some(5);
+    let r = 0;
+    match o {
+        Some(v) if v > 10 => { r = 1; },
+        Some(v) => { r = 2; },
+        None => { r = 3; },
+    }
+    assert(r == 2, "Option guard");
+}
