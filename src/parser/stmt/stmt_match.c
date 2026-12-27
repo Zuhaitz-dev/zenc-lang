@@ -17,6 +17,41 @@
 
 char *unmangle_ptr_suffix(const char *s);
 
+ASTNode *parse_match_guard(ParserContext *ctx, Lexer *l)
+{
+    skip_comments(l);
+    Token t = lexer_peek(l);
+    if (!is_token(t, "if"))
+    {
+        return NULL;
+    }
+    lexer_next(l);
+
+    // Find the `=>` of the arm, so that `if a == b =>` is not read as the lambda `b => ...`
+    const char *saved_arrow = ctx->guard_arrow;
+    Lexer scan = *l;
+    int depth = 0;
+    for (t = lexer_next(&scan); t.kind != TOK_EOF; t = lexer_next(&scan))
+    {
+        if (t.kind == TOK_LPAREN || t.kind == TOK_LBRACKET || t.kind == TOK_LBRACE)
+        {
+            depth++;
+        }
+        else if (t.kind == TOK_RPAREN || t.kind == TOK_RBRACKET || t.kind == TOK_RBRACE)
+        {
+            depth--;
+        }
+        else if (depth == 0 && t.kind == TOK_ARROW && t.start[0] == '=')
+        {
+            ctx->guard_arrow = t.start;
+            break;
+        }
+    }
+    ASTNode *guard = parse_expression(ctx, l);
+    ctx->guard_arrow = saved_arrow;
+    return guard;
+}
+
 ASTNode *parse_match(ParserContext *ctx, Lexer *l)
 {
     init_builtins();
@@ -253,32 +288,6 @@ ASTNode *parse_match(ParserContext *ctx, Lexer *l)
                 return NULL;
             }
             is_destructure = 1;
-        }
-
-        ASTNode *guard = NULL;
-        if (lexer_peek(l).kind == TOK_IDENT && strncmp(lexer_peek(l).start, "if", 2) == 0)
-        {
-            lexer_next(l);
-            guard = parse_expression(ctx, l);
-        }
-
-        if (lexer_next(l).kind != TOK_ARROW)
-        {
-            zpanic_at(lexer_peek(l), "Expected => after match pattern");
-            return NULL;
-            if (ctx->is_fault_tolerant)
-            {
-                while (lexer_peek(l).kind != TOK_RBRACE && lexer_peek(l).kind != TOK_COMMA &&
-                       lexer_peek(l).kind != TOK_EOF)
-                {
-                    lexer_next(l);
-                }
-                if (lexer_peek(l).kind == TOK_COMMA)
-                {
-                    lexer_next(l);
-                }
-                continue;
-            }
         }
 
         enter_scope(ctx);
@@ -525,6 +534,27 @@ ASTNode *parse_match(ParserContext *ctx, Lexer *l)
             }
         }
 
+        ASTNode *guard = parse_match_guard(ctx, l);
+
+        if (lexer_next(l).kind != TOK_ARROW)
+        {
+            zpanic_at(lexer_peek(l), "Expected => after match pattern");
+            return NULL;
+            if (ctx->is_fault_tolerant)
+            {
+                while (lexer_peek(l).kind != TOK_RBRACE && lexer_peek(l).kind != TOK_COMMA &&
+                       lexer_peek(l).kind != TOK_EOF)
+                {
+                    lexer_next(l);
+                }
+                if (lexer_peek(l).kind == TOK_COMMA)
+                {
+                    lexer_next(l);
+                }
+                continue;
+            }
+        }
+
         ASTNode *body = NULL;
         Token pk = lexer_peek(l);
         if (pk.kind == TOK_LBRACE)
@@ -572,7 +602,7 @@ ASTNode *parse_match(ParserContext *ctx, Lexer *l)
         c->match_case.is_destructuring = is_destructure;
         c->match_case.guard = guard;
         c->match_case.body = body;
-        c->match_case.is_default = is_default;
+        c->match_case.is_default = is_default && !guard;
 
         if (!h)
         {

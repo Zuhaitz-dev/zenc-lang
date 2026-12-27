@@ -236,7 +236,7 @@ ASTNode *parse_primary_impl(ParserContext *ctx, Lexer *l)
                     lexer_next(l);
                     strncat(pat_buf, "|", sizeof(pat_buf) - strlen(pat_buf) - 1);
                 }
-                else if (mpeek2.kind == TOK_IDENT)
+                else if (mpeek2.kind == TOK_IDENT && !is_token(mpeek2, "if"))
                 {
                     Token pt = lexer_next(l);
                     char *s = token_strdup(pt);
@@ -345,21 +345,6 @@ ASTNode *parse_primary_impl(ParserContext *ctx, Lexer *l)
                 is_destructure = 1;
             }
 
-            ASTNode *guard = NULL;
-            skip_comments(l);
-            if (lexer_peek(l).kind == TOK_IDENT && strncmp(lexer_peek(l).start, "if", 2) == 0)
-            {
-                lexer_next(l);
-                guard = parse_expression(ctx, l);
-            }
-
-            skip_comments(l);
-            if (lexer_next(l).kind != TOK_ARROW)
-            {
-                zpanic_at(lexer_peek(l), "Expected '=>'");
-                return NULL;
-            }
-
             // Create scope for the case to hold the binding
             enter_scope(ctx);
             if (binding_count > 0)
@@ -371,6 +356,15 @@ ASTNode *parse_primary_impl(ParserContext *ctx, Lexer *l)
                         add_symbol(ctx, bindings[i], NULL, type_new(TYPE_UNSAFE_ANY), 0);
                     }
                 }
+            }
+
+            ASTNode *guard = parse_match_guard(ctx, l);
+
+            skip_comments(l);
+            if (lexer_next(l).kind != TOK_ARROW)
+            {
+                zpanic_at(lexer_peek(l), "Expected '=>'");
+                return NULL;
             }
 
             ASTNode *body;
@@ -405,7 +399,7 @@ ASTNode *parse_primary_impl(ParserContext *ctx, Lexer *l)
             c->match_case.is_destructuring = is_destructure;
             c->match_case.guard = guard;
             c->match_case.body = body;
-            c->match_case.is_default = is_default;
+            c->match_case.is_default = is_default && !guard;
             if (!h)
             {
                 h = c;
@@ -503,7 +497,7 @@ ASTNode *parse_primary_impl(ParserContext *ctx, Lexer *l)
             }
         }
 
-        if (lexer_peek(l).kind == TOK_ARROW)
+        if (lexer_peek(l).kind == TOK_ARROW && lexer_peek(l).start != ctx->guard_arrow)
         {
             lexer_next(l);
             return parse_arrow_lambda_single(ctx, l, ident, 0);

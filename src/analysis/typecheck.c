@@ -365,6 +365,10 @@ void check_node(TypeChecker *tc, ASTNode *node, int depth)
                         }
                     }
 
+                    if (mcase->match_case.guard)
+                    {
+                        check_node(tc, mcase->match_case.guard, depth + 1);
+                    }
                     check_node(tc, mcase->match_case.body, depth + 1);
                     tc_exit_scope(tc);
 

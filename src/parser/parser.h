@@ -435,6 +435,7 @@ struct ParserContext
     // Deferred function bodies
     PendingBody *pending_bodies;      ///< First body waiting to be parsed (FIFO).
     PendingBody *pending_bodies_tail; ///< Last one, to append in O(1).
+    const char *guard_arrow; ///< `=>` that ends the match guard being parsed, not a lambda arrow.
     int parse_depth;                  ///< Nesting of parse_program_nodes; bodies are parsed at 0.
 
     // Internal tracking
@@ -936,6 +937,12 @@ void instantiate_generic_multi(ParserContext *ctx, const char *name, char **args
 
 // stmt/ declarations
 ASTNode *parse_match(ParserContext *ctx, Lexer *l);
+
+/**
+ * @brief Parses the optional `if <condition>` of a match arm, up to its `=>`.
+ * @return The condition, or NULL if the arm has no guard.
+ */
+ASTNode *parse_match_guard(ParserContext *ctx, Lexer *l);
 ASTNode *parse_loop(ParserContext *ctx, Lexer *l);
 ASTNode *parse_defer(ParserContext *ctx, Lexer *l);
 ASTNode *parse_asm(ParserContext *ctx, Lexer *l);
